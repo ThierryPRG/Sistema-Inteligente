@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Painel - Sistema Inteligente de Previsão e Gestão de Estoques</title>
+  <style>
+    :root{
+      --bg:#f2f5f7;
+      --card:#ffffff;
+      --accent:#213F72;
+      --muted:#6b7280;
+      --success:#10B981;
+      --danger:#EF4444;
+      --glass: rgba(255,255,255,0.6);
+      font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#eef2f6 0%,var(--bg) 100%);color:#0f172a}
+    header{
+      background:linear-gradient(90deg,var(--accent),#2e5aa7);
+      color:white;padding:18px 24px;border-bottom:4px solid rgba(0,0,0,0.06);
+      display:flex;align-items:center;gap:18px;
+    }
+    header h1{font-size:18px;margin:0;font-weight:600}
+    .container{max-width:1200px;margin:20px auto;padding:16px}
+    nav.tabs{display:flex;gap:8px;margin-top:12px}
+    .tab {
+      background:var(--card);padding:10px 14px;border-radius:8px;cursor:pointer;
+      box-shadow:0 1px 2px rgba(0,0,0,0.04);font-weight:600;color:var(--accent)
+    }
+    .tab.active{background:linear-gradient(180deg,#e9f0ff,#f3f7ff);box-shadow:0 6px 20px rgba(34,64,124,0.06)}
+    .main-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+    .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.03)}
+    .chart-title{font-weight:700;margin-bottom:8px;color:#0b2545}
+    
+    .small{height:200px}
+    .large{height:300px}
+    canvas{width:100%;height:100%;display:block;border-radius:8px}
+    
+    .indicators{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .ind-card{display:flex;gap:12px;align-items:center;padding:12px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfdff)}
+    .icon{
+      min-width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700
+    }
+    .icon.blue{background:#eef4ff;color:#214b9b}
+    .icon.green{background:#e9fff0;color:#0b7a47}
+    .ind-text{font-size:14px;color:var(--muted)}
+    .ind-value{font-size:20px;font-weight:700;color:#0b2545}
+    
+    .forecast-row{display:flex;gap:12px;align-items:stretch}
+    .qr{width:120px;height:120px;border-radius:8px;background:linear-gradient(90deg,#f7f9fb,#eef2f6);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+    
+    .hidden{display:none}
+    
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #eef2f6;text-align:left}
+    th{background:#fbfdff}
+    .expired{color:var(--danger);font-weight:700}
+    
+    .kanban{display:flex;gap:12px}
+    .col{flex:1;background:#f8fafc;padding:12px;border-radius:10px;min-height:240px}
+    .card-kanban{background:white;padding:10px;margin-bottom:10px;border-radius:8px;cursor:grab;box-shadow:0 4px 12px rgba(11,25,40,0.04)}
+    .kanban-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .btn{background:var(--accent);color:white;padding:8px 12px;border-radius:8px;border:none;cursor:pointer}
+    .btn.secondary{background:#f3f4f6;color:#0b2545}
+    
+    @media(max-width:900px){
+      .main-grid{grid-template-columns:1fr; }
+      .forecast-row{flex-direction:column}
+      .kanban{flex-direction:column}
+      .qr{width:100%;height:100px}
+    }
+
+    
+    .report-header {
+      background:#072b57; 
+      color:white;
+      font-size:36px;
+      font-weight:700;
+      padding:22px;
+      border-radius:8px 8px 0 0;
+      margin:-16px -16px 12px -16px;
+      text-align:left;
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+    .report-table thead th {
+      background:#dfe8f0;
+      color:#072b57;
+      font-weight:700;
+      padding:14px 12px;
+      border-bottom:2px solid #cfdbe6;
+      text-align:left;
+    }
+    .report-table tbody td {
+      padding:14px 12px;
+      border-bottom:1px solid #eef4f8;
+      vertical-align:middle;
+      color:#0f172a;
+    }
+    .status-ok { color: #0b7a47; font-weight:700; }
+    .status-soon { color: #d97706; font-weight:700; }
+    .status-expired { color: #dc2626; font-weight:700; }
+    .pill-date { background:#f1f5f9; padding:6px 10px; border-radius:16px; display:inline-block; color:#1f2937; font-weight:600; }
+
+    
+    .clickable { cursor: pointer; }
+    .clickable:focus, .clickable:hover { text-decoration: none; }
+
+    
+    .val-alert {
+      background: #f2997a; 
+      color: white;
+      padding: 14px 20px;
+      border-radius: 28px;
+      display:flex;
+      align-items:center;
+      gap:14px;
+      margin-bottom: 18px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+      font-weight:600;
+    }
+    .val-alert .bell {
+      width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:20px;
+    }
+
+    
+    .suggestions {
+      display:flex;
+      gap:20px;
+      flex-wrap:wrap;
+      margin-top:28px;
+      align-items:flex-start;
+      justify-content:flex-start;
+    }
+    .suggest-card {
+      flex: 1 1 300px;
+      min-width:260px;
+      border-radius:12px;
+      padding:18px;
+      box-shadow:0 6px 18px rgba(11,25,40,0.06);
+      background:#e8f1f8;
+      color:#173049;
+      font-weight:600;
+      position:relative;
+    }
+    .suggest-card.alt {
+      background:#133e57;
+      color: #fff;
+    }
+    .suggest-card.light {
+      background:#eef6ff;
+      color:#13304a;
+      font-weight:700;
+    }
+    .suggest-icon {
+      position:absolute;
+      left:16px;
+      top:-18px;
+      background:#fff;
+      border-radius:50%;
+      width:44px;height:44px;
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 6px 16px rgba(11,25,40,0.06);
+      font-size:18px;
+    }
+    .suggest-card .title {
+      margin-left:36px;
+      margin-bottom:8px;
+      font-size:16px;
+    }
+    .suggest-card p.small {
+      margin-left:36px;
+      margin-top:6px;
+      font-size:13px;
+      color:rgba(0,0,0,0.6);
+      font-weight:500;
+    }
+    .suggest-card.alt .suggest-icon { background:#fdeedb; color:#b35b00; }
+    .suggest-card.light .suggest-icon { background:#fff; color:#f3b54a; }
+    .suggest-card .cta {
+      margin-top:12px;
+      display:inline-block;
+      padding:8px 12px;
+      border-radius:8px;
+      background:rgba(255,255,255,0.8);
+      color:inherit;
+      font-weight:700;
+      text-decoration:none;
+    }
+
+  
+    
+    .trend-box { box-shadow:0 6px 18px rgba(11,25,40,0.03); }
+    .trend-box ol, .trend-box ul { margin:0; padding-left:18px; }
+    .mini-card { box-shadow:0 8px 20px rgba(11,25,40,0.04); }
+    .sw { width:44px;height:44px;border-radius:6px;box-shadow:0 6px 12px rgba(11,25,40,0.06); }
+    .cta-btn { display:inline-block;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,0.9);color:#0b2545;font-weight:800;text-decoration:none; }
+    .cta-btn.dark { background:#000;color:#fff; }
+    
+    #previsao .trend-box, #previsao .mini-card, #previsao .sw, #previsao aside > div {
+      opacity:0; transform:translateY(8px);
+    }
+    #previsao.previsao-entered .trend-box, #previsao.previsao-entered .mini-card, #previsao.previsao-entered .sw, #previsao.previsao-entered aside > div {
+      opacity:1; transform:translateY(0); transition:opacity .48s ease, transform .48s ease;
+    }
+    @media(max-width:900px){
+      #previsao .card{ padding:12px; }
+      #previsao h2{ font-size:24px; }
+      #previsao aside{ width:100% !important; order:3; }
+    }
+
+    </style>
+</head>
+<body>
+  <header>
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect width="24" height="24" rx="6" fill="white" opacity="0.12"/>
+      <path d="M4 12h16M12 4v16" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <h1>Sistema Inteligente de Previsão de Demanda e Gestão de Estoques</h1>
+      <nav class="tabs" aria-label="abas">
+        <div class="tab active" data-tab="dashboard">Dashboard</div>
+        <div class="tab" data-tab="previsao">Previsão de Demanda</div>
+        <div class="tab" data-tab="validade">Controle de Validade</div>
+        <div class="tab" data-tab="kanban">Kanban Digital</div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    
+    <section id="dashboard" class="page">
+      <div class="main-grid">
+        <div>
+          <div class="card large">
+            <div class="chart-title clickable" id="salesTitle">Histórico de Vendas</div>
+            <canvas id="salesChart" class="large" aria-label=" gráfico histórico de vendas"></canvas>
+          </div>
+
+          <div style="height:16px"></div>
+
+          <div class="card small">
+            <div class="chart-title">Histórico de Procura</div>
+            <canvas id="demandChart" class="small" aria-label="histórico de procura"></canvas>
+          </div>
+        </div>
+
+        <aside>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <div style="font-weight:700">Indicadores</div>
+              <button class="btn secondary" id="refreshIndicators">Atualizar</button>
+            </div>
+            <div class="indicators">
+              <div class="ind-card">
+                <div class="icon blue">📦</div>
+                <div>
+                  <div class="ind-text">Níveis de Estoque</div>
+                  <div class="ind-value" id="stockLevel">1.200</div>
+                </div>
+              </div>
+              <div class="ind-card">
+                <div class="icon green">⏳</div>
+                <div>
+                  <div class="ind-text">Prazos de Validade</div>
+                  <div class="ind-value" id="validDays">12 dias</div>
+                </div>
+              </div>
+              <div class="ind-card">
+                <div class="icon" style="background:#fff6e8;color:#b35b00">🛒</div>
+                <div>
+                  <div class="ind-text">Giro de Produtos</div>
+                  <div class="ind-value" id="productTurn">3,5</div>
+                </div>
+              </div>
+              <div class="ind-card">
+                <div class="icon" style="background:#fff0f0;color:#b02a2a">📈</div>
+                <div>
+                  <div class="ind-text">Previsões de Demanda</div>
+                  <div class="ind-value" id="demandForecast">+15%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="card">
+            <div class="chart-title">Previsão de Demanda</div>
+            <div class="forecast-row">
+              <div style="flex:1">
+                <canvas id="forecastChart" style="height:120px"></canvas>
+                <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+                  <label style="font-size:13px;color:var(--muted)">Ajustar previsão:</label>
+                  <input id="forecastAdjust" type="range" min="-30" max="50" value="15" style="flex:1"/>
+                  <div id="forecastLabel" style="min-width:48px;text-align:right;font-weight:700">+15%</div>
+                </div>
+              </div>
+              <div class="qr" title="QR code de exemplo">
+                QR<br/><small style="color:var(--muted)">(placeholder)</small>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    
+    <section id="relatorio" class="page hidden">
+      <div class="card">
+        <h2 style="margin-top:0">Relatório de vendas</h2>
+        <div style="overflow:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Data de venda</th>
+                <th>Número do item</th>
+                <th>Descrição do item</th>
+                <th>Quantidade</th>
+                <th>Valor unitário</th>
+                <th>Valor total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>13/10/2025</td><td>873667</td><td>Camiseta básica azul</td><td>70 un.</td><td>R$30,00</td><td>R$2.100,00</td></tr>
+              <tr><td>19/09/2025</td><td>787836</td><td>Camiseta básica preta</td><td>290 un.</td><td>R$25,00</td><td>R$7.250,00</td></tr>
+              <tr><td>24/08/2025</td><td>636711</td><td>Jaqueta jeans</td><td>75 un.</td><td>R$100,00</td><td>R$7.500,00</td></tr>
+              <tr><td>24/07/2025</td><td>378873</td><td>Calça de moletom</td><td>50 un.</td><td>R$90,00</td><td>R$4.500,00</td></tr>
+              <tr><td>04/07/2025</td><td>298738</td><td>Moletom verde</td><td>50 un.</td><td>R$120,00</td><td>R$6.000,00</td></tr>
+              <tr><td>08/06/2025</td><td>557643</td><td>Calça jeans slim</td><td>80 un.</td><td>R$40,00</td><td>R$3.200,00</td></tr>
+              <tr><td>23/05/2025</td><td>988374</td><td>Short de academia preto</td><td>130 un.</td><td>R$70,00</td><td>R$9.100,00</td></tr>
+              <tr><td>30/05/2024</td><td>988376</td><td>Short jeans</td><td>97 un.</td><td>R$55,00</td><td>R$5.335,00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn secondary" id="backFromRel">Voltar</button>
+        </div>
+      </div>
+    </section>
+
+    
+    
+    <section id="previsao" class="page hidden">
+      <div class="card" style="padding:20px;overflow:auto;">
+        <h2 style="text-align:center;font-family: Georgia, 'Times New Roman', serif; font-size:34px; margin-top:0; color:#0b2545;">Tendências de consumo</h2>
+
+        <div style="display:flex;gap:16px;align-items:flex-start;justify-content:center;margin-top:12px;flex-wrap:wrap">
+          
+          <div style="flex:1;min-width:700px; max-width:880px;">
+            
+            <div style="display:flex;gap:12px;">
+              <div class="trend-box" style="flex:1; background:#eef2f6; padding:14px; border-radius:10px;">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+                  <div style="width:28px;height:28px;border-radius:6px;background:#f8e3b6;display:flex;align-items:center;justify-content:center;font-weight:800">✺</div>
+                  <div style="font-weight:800;color:#072b57">TOP 5 ITENS MAIS PESQUISADOS</div>
+                </div>
+                <ol style="margin:8px 0 0 18px;color:#0f172a;font-size:13px;line-height:1.5">
+                  <li>Jaqueta Jeans Oversized</li>
+                  <li>Calça Cargo</li>
+                  <li>Tênis Branco Casual</li>
+                  <li>Moletom</li>
+                  <li>Vestido Estampa Florida</li>
+                </ol>
+              </div>
+
+              <div class="trend-box" style="flex:1; background:#eaf4ff; padding:14px; border-radius:10px;">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+                  <div style="width:28px;height:28px;border-radius:6px;background:#fdeec9;display:flex;align-items:center;justify-content:center;font-weight:800">✺</div>
+                  <div style="font-weight:800;color:#072b57">ESTILOS MAIS PROCURADOS</div>
+                </div>
+                <ul style="margin:8px 0 0 18px;color:#0f172a;font-size:13px;line-height:1.5">
+                  <li>Streetwear</li>
+                  <li>Minimalista</li>
+                  <li>Esportivo</li>
+                  <li>Casual Chic</li>
+                </ul>
+              </div>
+            </div>
+
+            
+            <div style="margin-top:12px;background:#fff2db;padding:12px;border-radius:8px;display:flex;align-items:center;gap:12px;border:1px solid #f3e6ce">
+              <div style="width:36px;height:36px;border-radius:8px;background:#fff7e6;display:flex;align-items:center;justify-content:center;font-size:18px">💡</div>
+              <div style="color:#0f172a;font-size:14px">
+                <strong>INSIGHT</strong> — A cor azul-marinho teve aumento de <strong>18%</strong> nas buscas nas últimas semanas - Tendência de alta prevista para o próximo mês.
+              </div>
+            </div>
+
+            
+            <div style="display:flex;justify-content:center;margin-top:18px">
+              <div style="background:#e6f7e8;padding:6px 18px;border-radius:999px;font-weight:800;color:#0b2545;box-shadow:0 6px 18px rgba(11,25,40,0.04)">RECOMENDAÇÕES INTELIGENTES</div>
+            </div>
+
+            
+            <div style="display:flex;gap:20px;justify-content:center;margin-top:18px;flex-wrap:wrap">
+              <div class="mini-card" style="background:#dff5c9;padding:18px;border-radius:10px;min-width:240px;max-width:320px;text-align:center;">
+                <div style="font-weight:800;color:#0b2545;margin-bottom:6px">Aumentar estoque de camisetas bege</div>
+                <div style="color:#0b2545;font-weight:600">Tendência de crescimento 18%</div>
+                <div style="margin-top:10px"><a class="cta-btn" href="#" onclick="alert('Promoção programada: ofertar camisetas - ação simulada');return false;">Aplicar sugestão</a></div>
+              </div>
+
+              <div class="mini-card" style="background:#ffd6c8;padding:18px;border-radius:10px;min-width:240px;max-width:320px;text-align:center;">
+                <div style="font-weight:800;color:#0b2545;margin-bottom:6px">Reduzir pedidos de calças brancas</div>
+                <div style="color:#0b2545;font-weight:600">Queda de interesse 10%</div>
+                <div style="margin-top:10px"><a class="cta-btn dark" href="#" onclick="alert('Sugestão enviada: reduzir compra - ação simulada');return false;">Aplicar sugestão</a></div>
+              </div>
+            </div>
+
+          </div>
+
+          
+          <aside style="width:220px;min-width:220px;display:flex;flex-direction:column;align-items:center;">
+            <div style="background:#fff7e8;padding:12px;border-radius:10px; width:100%;box-shadow:0 6px 18px rgba(11,25,40,0.04)">
+              <div style="font-weight:800;color:#0b2545;margin-bottom:8px;text-align:center">Paleta com as cores em alta nas pesquisas</div>
+              <div style="display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center">
+                <div style="display:flex;gap:10px">
+                  <div class="sw" style="background:#7da0a9"></div>
+                  <div class="sw" style="background:#124f40"></div>
+                </div>
+                <div style="display:flex;gap:10px">
+                  <div class="sw" style="background:#1c3557"></div>
+                  <div class="sw" style="background:#e9bf53"></div>
+                </div>
+                <div style="display:flex;gap:10px">
+                  <div class="sw" style="background:#f49b77"></div>
+                  <div class="sw" style="background:#000000"></div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    
+    <section id="validade" class="page hidden">
+      <div class="card" style="padding:0;overflow:hidden;">
+
+        
+        <div style="padding:20px;">
+          <div class="val-alert" role="alert" aria-live="polite">
+            <div class="bell">🔔</div>
+            <div>3 produtos vencem em até 15 dias. Deseja gerar uma promoção automática para escoar o estoque?</div>
+          </div>
+        </div>
+
+        <div style="padding:0 20px 20px 20px; overflow:auto;">
+          <div class="report-header">Lista de produtos por validade</div>
+          <div style="padding:20px 0 0 0;">
+            <table class="report-table" style="min-width:1000px; border-collapse:collapse;">
+              <thead>
+                <tr>
+                  <th style="width:10%">Lote</th>
+                  <th style="width:25%">Produto</th>
+                  <th style="width:20%">Localização</th>
+                  <th style="width:10%">Fabricado</th>
+                  <th style="width:12%">Validade</th>
+                  <th style="width:10%">Situação</th>
+                  <th style="width:13%">Ação recomendada</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>L-4810</td>
+                  <td>Camiseta Básica Algodão</td>
+                  <td>Arara B210</td>
+                  <td>03/2024</td>
+                  <td><span class="pill-date">30/11/2025</span></td>
+                  <td><span class="status-ok">Dentro do Prazo</span></td>
+                  <td>Nenhuma Ação</td>
+                </tr>
+                <tr>
+                  <td>C-3925</td>
+                  <td>Calça Slim Masculina</td>
+                  <td>Prateleira A115</td>
+                  <td>02/2024</td>
+                  <td><span class="pill-date">25/10/2025</span></td>
+                  <td><span class="status-soon">Vencendo em Breve</span></td>
+                  <td>Aplicar Descontos</td>
+                </tr>
+                <tr>
+                  <td>G-3578</td>
+                  <td>Vestido Floral Viscose</td>
+                  <td>Arara C340</td>
+                  <td>01/2023</td>
+                  <td><span class="pill-date">05/09/2025</span></td>
+                  <td><span class="status-expired">Vencido</span></td>
+                  <td>Realizar Liquidações</td>
+                </tr>
+                <tr>
+                  <td>A-4120</td>
+                  <td>Jaqueta Couro Sintético</td>
+                  <td>Arara D120</td>
+                  <td>06/2024</td>
+                  <td><span class="pill-date">18/12/2025</span></td>
+                  <td><span class="status-ok">Dentro do Prazo</span></td>
+                  <td>Nenhuma Ação</td>
+                </tr>
+                <tr>
+                  <td>E-3309</td>
+                  <td>Tênis Casual Branco Feminino</td>
+                  <td>Prateleira E405</td>
+                  <td>12/2022</td>
+                  <td><span class="pill-date">30/08/2025</span></td>
+                  <td><span class="status-expired">Vencido</span></td>
+                  <td>Realizar Liquidações</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          
+          <div class="suggestions" aria-hidden="false" style="padding:26px 0 0 0;">
+            <div class="suggest-card">
+              <div class="suggest-icon">💡</div>
+              <div class="title">Aumentar giro de “Tênis Casual”</div>
+              <p class="small">12% do lote vence em 70 dias</p>
+              <a class="cta" href="#" onclick="alert('Promoção sugerida: aumentar giro - ação simulada'); return false;">Aplicar sugestão</a>
+            </div>
+
+            <div class="suggest-card alt">
+              <div class="suggest-icon">💡</div>
+              <div class="title">Reduzir compra de “Jaqueta de Couro Sintético”</div>
+              <p class="small">Estoque atual cobre 4 meses e vence em 180 dias</p>
+              <a class="cta" href="#" onclick="alert('Sugestão enviada: reduzir compra - ação simulada'); return false;">Aplicar sugestão</a>
+            </div>
+
+            <div class="suggest-card light" style="min-width:360px;">
+              <div class="suggest-icon">💡</div>
+              <div class="title">Ofertar 3 Camisetas básicas de algodão</div>
+              <p class="small">Risco de perda reduzido em 35%</p>
+              <a class="cta" href="#" onclick="alert('Promoção programada: ofertar camisetas - ação simulada'); return false;">Agendar promoção</a>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    
+    <section id="kanban" class="page hidden">
+      <div class="card">
+        <h2 style="margin:0">Kanban Inteligente</h2>
+        <p style="color:var(--muted)">Controle inteligente, estoque sempre no ponto certo.</p>
+
+        <div style="height:12px"></div>
+
+        <div style="overflow:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Lote</th>
+                <th>Produto</th>
+                <th>Localização</th>
+                <th>Fabricado</th>
+                <th>Validade</th>
+                <th>Quantidade</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>L-1028</td>
+                <td>Camiseta básica azul</td>
+                <td>Prateleira A3</td>
+                <td>05/06/2025</td>
+                <td>05/06/2027</td>
+                <td style="color:green;font-weight:700">120 UN ↑</td>
+              </tr>
+              <tr>
+                <td>L-4326</td>
+                <td>Calça Jeans slim</td>
+                <td>Prateleira D9</td>
+                <td>12/07/2025</td>
+                <td>12/07/2029</td>
+                <td style="color:red;font-weight:700">70 UN ↓</td>
+              </tr>
+              <tr>
+                <td>L-2520</td>
+                <td>Jaqueta jeans</td>
+                <td>Prateleira A67</td>
+                <td>20/08/2025</td>
+                <td>01/09/2027</td>
+                <td style="color:green;font-weight:700">160 UN ↑</td>
+              </tr>
+              <tr>
+                <td>L-5256</td>
+                <td>Moletom cinza</td>
+                <td>Prateleira C75</td>
+                <td>15/09/2025</td>
+                <td>15/08/2027</td>
+                <td style="color:red;font-weight:700">100 UN ↓</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    
+    function showPage(id){
+      document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
+      const el = document.getElementById(id);
+      if(!el) return;
+      el.classList.remove('hidden');
+
+      // update top-tabs active state only for real tabs with data-tab
+      document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+      const matchingTab = document.querySelector('.tab[data-tab="'+id+'"]');
+      if(matchingTab) matchingTab.classList.add('active');
+
+      // if we're showing dashboard, redraw charts (ensures canvas sizes are correct)
+      if(id === 'dashboard'){
+        // small delay to allow layout recalculation
+        setTimeout(()=> {
+          const s = document.getElementById('salesChart');
+          const d = document.getElementById('demandChart');
+          const f = document.getElementById('forecastChart');
+          if(s) drawLineChart(s, months.slice(0,11), salesData.slice(0,11));
+          if(d) drawLineChart(d, months.slice(0,11), demandData.slice(0,11));
+          if(f) drawBarChart(f, months.slice(0,9), [80,120,160,200,240,300,360,420,500].map(v=>Math.round(v * (1 + (fRange?fRange.value:0)/100))));
+        }, 80);
+      }
+    }
+
+    
+    document.querySelectorAll('.tab').forEach(t=>{
+      t.addEventListener('click',()=>{
+        const target = t.dataset.tab;
+        showPage(target);
+      });
+    });
+
+    
+    const salesTitleEl = document.getElementById('salesTitle');
+    if(salesTitleEl){
+      salesTitleEl.addEventListener('click', ()=>{
+        showPage('relatorio');
+      });
+    }
+
+    
+    const backFromRel = document.getElementById('backFromRel');
+    if(backFromRel){
+      backFromRel.addEventListener('click', ()=>{
+        showPage('dashboard');
+      });
+    }
+
+    
+    function drawLineChart(canvas, labels, values, options={}){
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.scale(dpr,dpr);
+      ctx.clearRect(0,0,w,h);
+
+      // margins
+      const margin = 28;
+      const plotW = w - margin*2;
+      const plotH = h - margin*2;
+
+      // axes grid
+      ctx.strokeStyle = '#eef4fb';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for(let i=0;i<=4;i++){
+        const y = margin + (plotH/4)*i;
+        ctx.moveTo(margin,y); ctx.lineTo(margin+plotW,y);
+      }
+      ctx.stroke();
+
+      // scale
+      const max = options.max || Math.max(...values) * 1.15;
+      const min = 0;
+      const pts = values.map((v,i)=>{
+        const x = margin + (plotW/(values.length-1))*i;
+        const y = margin + plotH - ((v-min)/(max-min))*plotH;
+        return {x,y,v};
+      });
+
+      // filled area
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for(let p of pts) ctx.lineTo(p.x,p.y);
+      ctx.lineTo(margin+plotW, margin+plotH);
+      ctx.lineTo(margin, margin+plotH);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(0,margin,0,margin+plotH);
+      g.addColorStop(0,'rgba(34,77,160,0.12)');
+      g.addColorStop(1,'rgba(34,77,160,0.02)');
+      ctx.fillStyle = g;
+      ctx.fill();
+
+      // line
+      ctx.beginPath();
+      ctx.strokeStyle = '#2f62d6';
+      ctx.lineWidth = 2;
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for(let p of pts) ctx.lineTo(p.x,p.y);
+      ctx.stroke();
+
+      // points
+      for(let p of pts){
+        ctx.beginPath();
+        ctx.fillStyle = '#fff';
+        ctx.arc(p.x,p.y,4,0,Math.PI*2);
+        ctx.fill();
+        ctx.strokeStyle = '#2f62d6';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // labels (months)
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '11px sans-serif';
+      labels.forEach((lab,i)=>{
+        const x = margin + (plotW/(labels.length-1))*i;
+        ctx.fillText(lab, x - 10, margin + plotH + 14);
+      });
+    }
+
+    function drawBarChart(canvas, labels, values){
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.scale(dpr,dpr);
+      ctx.clearRect(0,0,w,h);
+      const margin = 28;
+      const plotW = w - margin*2;
+      const plotH = h - margin*2;
+      const max = Math.max(...values) * 1.15;
+      const barW = plotW / values.length * 0.6;
+
+      // bars
+      for(let i=0;i<values.length;i++){
+        const x = margin + (plotW/(values.length))*i + (plotW/(values.length)-barW)/2;
+        const barH = (values[i]/max) * plotH;
+        const y = margin + plotH - barH;
+        // gradient fill
+        const g = ctx.createLinearGradient(0,y,0,y+barH);
+        g.addColorStop(0,'#3b82f6');
+        g.addColorStop(1,'#60a5fa44');
+        ctx.fillStyle = g;
+        roundRect(ctx, x, y, barW, barH, 6, true, false);
+      }
+
+      // x labels
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '11px sans-serif';
+      labels.forEach((lab,i)=>{
+        const x = margin + (plotW/(labels.length))*i + (plotW/(labels.length))/2;
+        ctx.fillText(lab, x-10, margin + plotH + 14);
+      });
+    }
+
+    // helper for rounded rect
+    function roundRect(ctx, x, y, w, h, r, fill, stroke){
+      if (r===undefined) r=5;
+      ctx.beginPath();
+      ctx.moveTo(x+r, y);
+      ctx.arcTo(x+w, y, x+w, y+h, r);
+      ctx.arcTo(x+w, y+h, x, y+h, r);
+      ctx.arcTo(x, y+h, x, y, r);
+      ctx.arcTo(x, y, x+w, y, r);
+      ctx.closePath();
+      if(fill) ctx.fill();
+      if(stroke) ctx.stroke();
+    }
+
+    
+    const months = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    const salesData = [150,220,270,240,300,400,360,320,330,310,380,420];
+    const demandData = [80,160,200,180,250,200,230,200,220,210,260,310];
+
+    window.addEventListener('load', ()=>{
+      const s = document.getElementById('salesChart');
+      const d = document.getElementById('demandChart');
+      const f = document.getElementById('forecastChart');
+      if(s) drawLineChart(s, months.slice(0,11), salesData.slice(0,11));
+      if(d) drawLineChart(d, months.slice(0,11), demandData.slice(0,11));
+      if(f) drawBarChart(f, months.slice(0,9), [80,120,160,200,240,300,360,420,500]);
+    });
+
+    
+    const fRange = document.getElementById('forecastAdjust');
+    const fLabel = document.getElementById('forecastLabel');
+    if(fRange){
+      fRange.addEventListener('input',()=>{
+        fLabel.textContent = (fRange.value>0?'+':'') + fRange.value + '%';
+        const base = [80,120,160,200,240,300,360,420,500];
+        const pct = parseFloat(fRange.value)/100;
+        const mod = base.map(v => Math.round(v * (1 + pct)));
+        drawBarChart(document.getElementById('forecastChart'), months.slice(0,9), mod);
+        const df = document.getElementById('demandForecast');
+        if(df) df.textContent = (fRange.value>0?'+':'') + fRange.value + '%';
+      });
+    }
+
+    
+    const refreshBtn = document.getElementById('refreshIndicators');
+    if(refreshBtn){
+      refreshBtn.addEventListener('click',()=>{
+        const stock = 1000 + Math.round(Math.random()*400);
+        const stockEl = document.getElementById('stockLevel');
+        const validDaysEl = document.getElementById('validDays');
+        const turnEl = document.getElementById('productTurn');
+        if(stockEl) stockEl.textContent = stock.toLocaleString();
+        if(validDaysEl) validDaysEl.textContent = (7 + Math.round(Math.random()*20)) + ' dias';
+        if(turnEl) turnEl.textContent = (2 + Math.random()*3).toFixed(1);
+      });
+    }
+
+    
+    function generateProjection(start, growth, monthsCount=12){
+      const arr = [];
+      let val = start;
+      for(let i=0;i<monthsCount;i++){
+        val = val * (1 + growth/100);
+        arr.push(Math.round(val));
+      }
+      return arr;
+    }
+    const projCanvas = document.getElementById('projecaoChart');
+    const runForecastBtn = document.getElementById('runForecast');
+    if(runForecastBtn && projCanvas){
+      runForecastBtn.addEventListener('click',()=>{
+        const growth = parseFloat(document.getElementById('growthInput').value) || 0;
+        const start = parseFloat(document.getElementById('startInput').value) || 100;
+        const vals = generateProjection(start, growth, 12);
+        drawBarChart(projCanvas, months, vals);
+      });
+      drawBarChart(projCanvas, months, generateProjection(120,5,12));
+    }
+
+    
+    const boardState = {
+      backlog: [{id:1,title:'Pesquisar fornecedores'},{id:2,title:'Ajustar lead time'}],
+      doing: [{id:3,title:'Revisar forecast Q3'}],
+      done: [{id:4,title:'Atualizar planilha'}]
+    };
+    function renderKanban(){
+      document.querySelectorAll('.col').forEach(colEl=>{
+        const key = colEl.dataset.col;
+        const body = colEl.querySelector('.col-body');
+        if(!body) return;
+        body.innerHTML = '';
+        boardState[key].forEach(card=>{
+          const el = document.createElement('div');
+          el.className = 'card-kanban';
+          el.draggable = true;
+          el.dataset.id = card.id;
+          el.innerHTML = `<strong>${card.title}</strong><div style="font-size:12px;color:var(--muted);margin-top:6px">#${card.id}</div>`;
+          el.addEventListener('dragstart', ev=>{
+            ev.dataTransfer.setData('text/plain', JSON.stringify({id:card.id,from:key}));
+            el.style.opacity = '0.5';
+          });
+          el.addEventListener('dragend', ev=>{
+            el.style.opacity = '';
+          });
+          body.appendChild(el);
+        });
+        const countEl = document.getElementById('count-'+key);
+        if(countEl) countEl.textContent = ' ' + boardState[key].length;
+        if(body){
+          body.addEventListener('drop', ev=>{
+            ev.preventDefault();
+            const payload = JSON.parse(ev.dataTransfer.getData('text/plain'));
+            for(const k in boardState){
+              const i = boardState[k].findIndex(x=>x.id===payload.id);
+              if(i>-1){
+                const [card] = boardState[k].splice(i,1);
+                boardState[colEl.dataset.col].push(card);
+                renderKanban(); break;
+              }
+            }
+          });
+        }
+      });
+    }
+    renderKanban();
+
+    
+    let resizeTimer;
+    window.addEventListener('resize',()=>{
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(()=>{
+        const salesEl = document.getElementById('salesChart');
+        const demandEl = document.getElementById('demandChart');
+        if(salesEl) drawLineChart(salesEl, months.slice(0,11), salesData.slice(0,11));
+        if(demandEl) drawLineChart(demandEl, months.slice(0,11), demandData.slice(0,11));
+        const forecastEl = document.getElementById('forecastChart');
+        if(forecastEl) drawBarChart(forecastEl, months.slice(0,9), [80,120,160,200,240,300,360,420,500].map(v=>Math.round(v * (1 + (fRange?fRange.value:0)/100))));
+        if(projCanvas) drawBarChart(projCanvas, months, generateProjection(120,5,12));
+      },120);
+    });
+
+    
+    const tabEls = Array.from(document.querySelectorAll('.tab'));
+    tabEls.forEach((t,i)=>t.setAttribute('tabindex',0));
+    tabEls.forEach((t,i)=>t.addEventListener('keydown', (e)=>{
+      if(e.key==='ArrowRight'){ tabEls[(i+1)%tabEls.length].click(); }
+      if(e.key==='ArrowLeft'){ tabEls[(i-1+tabEls.length)%tabEls.length].click(); }
+    }));
+
+    
+    showPage('dashboard');
+  
+
+    (function(){
+      function enterAnim(){
+        const sec = document.getElementById('previsao');
+        if(!sec) return;
+        sec.classList.remove('previsao-entered');
+        setTimeout(()=> sec.classList.add('previsao-entered'), 80);
+      }
+      const oldShow = window.showPage;
+      if(typeof oldShow === 'function'){
+        window.showPage = function(id){
+          oldShow(id);
+          if(id === 'previsao') enterAnim();
+        }
+      } else {
+        window.addEventListener('load', ()=>{
+          document.querySelectorAll('.tab').forEach(t=> t.addEventListener('click', ()=>{
+            if(t.dataset.tab === 'previsao') enterAnim();
+          }));
+        });
+      }
+    })();
+
+    </script>
+</body>
+</html>
